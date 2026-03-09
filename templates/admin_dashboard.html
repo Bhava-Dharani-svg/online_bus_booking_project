@@ -1,0 +1,32 @@
+<h2>Admin Dashboard</h2>
+
+<h3>Bus List</h3>
+
+<table border="1">
+
+<tr>
+<th>Bus Name</th>
+<th>View Seats</th>
+</tr>
+
+{% for bus in buses %}
+
+<tr>
+
+<td>{{ bus.name }}</td>
+
+<td>
+<a href="/admin_bus/{{ bus.id }}">
+View Seats
+</a>
+</td>
+
+</tr>
+
+{% endfor %}
+
+</table>
+
+<br>
+
+<a href="/logout">Logout</a>

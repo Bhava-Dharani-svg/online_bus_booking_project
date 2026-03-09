@@ -1,0 +1,8 @@
+<h3>Available Buses</h3>
+
+{% for bus in buses %}
+<p>
+{{ bus.name }} - ₹{{ bus.price }}
+<a href="/seats/{{ bus.id }}">Select</a>
+</p>
+{% endfor %}

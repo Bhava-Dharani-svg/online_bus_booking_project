@@ -1,0 +1,28 @@
+<form method="POST" action="/summary">
+
+<input type="hidden" name="bus_id" value="{{ bus_id }}">
+
+{% for seat in seats %}
+
+{% if not seat.is_booked %}
+<input type="checkbox" name="seats" value="{{ seat.seat_number }}">
+{{ seat.seat_number }}
+
+{% else %}
+<span style="color:red">{{ seat.seat_number }}</span>
+
+{% endif %}
+
+{% endfor %}
+
+<br><br>
+
+Adults:
+<input type="number" name="adult" required>
+
+Children:
+<input type="number" name="child" required>
+
+<button type="submit">Book</button>
+
+</form>

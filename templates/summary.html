@@ -1,0 +1,9 @@
+<h3>Booking Summary</h3>
+
+<p>User: {{ username }}</p>
+<p>Seats: {{ seats }}</p>
+<p>Adults: {{ adult }}</p>
+<p>Children: {{ child }}</p>
+<p>Total: ₹{{ total }}</p>
+
+<img src="{{ url_for('static', filename='images/' + qr) }}">
