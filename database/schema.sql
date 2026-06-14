@@ -1,261 +1,137 @@
-CREATE DATABASE bus_booking;
+-- Create database
+CREATE DATABASE IF NOT EXISTS bus_booking;
 USE bus_booking;
 
-CREATE TABLE users (
+-- Users table
+CREATE TABLE IF NOT EXISTS users (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    username VARCHAR(100),
-    password VARCHAR(100)
+    name VARCHAR(100) NOT NULL,
+    mobile VARCHAR(15) UNIQUE NOT NULL,
+    email VARCHAR(100),
+    password VARCHAR(100),
+    role ENUM('customer', 'admin') DEFAULT 'customer',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-INSERT INTO users (username, password) VALUES ('admin', '1234');
+-- Insert admin user (password: admin123)
+INSERT INTO users (name, mobile, email, password, role) 
+VALUES ('Admin User', '9876543210', 'admin@busbooking.com', 'admin123', 'admin');
 
-CREATE TABLE locations (
+-- Locations table
+CREATE TABLE IF NOT EXISTS locations (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    name VARCHAR(100)
+    name VARCHAR(100) NOT NULL,
+    code VARCHAR(10)
 );
 
-INSERT INTO locations (name) VALUES
-('Madurai'),
-('Chennai'),
-('Coimbatore'),
-('Trichy');
+-- Insert locations
+INSERT INTO locations (name, code) VALUES 
+('Chennai', 'CHE'),
+('Bangalore', 'BLR'),
+('Mumbai', 'BOM'),
+('Delhi', 'DEL'),
+('Hyderabad', 'HYD'),
+('Kolkata', 'KOL'),
+('Coimbatore', 'CBE'),
+('Madurai', 'MDU'),
+('Pune', 'PUN'),
+('Ahmedabad', 'AHM');
 
-CREATE TABLE buses (
+-- Buses table
+CREATE TABLE IF NOT EXISTS buses (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    name VARCHAR(100),
+    name VARCHAR(100) NOT NULL,
     source_id INT,
     destination_id INT,
-    price INT
+    price DECIMAL(10,2),
+    bus_type VARCHAR(50),
+    departure_time TIME,
+    arrival_time TIME,
+    duration VARCHAR(20),
+    total_seats INT,
+    FOREIGN KEY (source_id) REFERENCES locations(id),
+    FOREIGN KEY (destination_id) REFERENCES locations(id)
 );
 
-INSERT INTO buses (name, source_id, destination_id, price) VALUES
-('Red Bus', 1, 2, 500),
-('Green Bus', 1, 2, 450),
-('Blue Bus', 2, 1, 550);
+-- Insert sample buses
+INSERT INTO buses (name, source_id, destination_id, price, bus_type, departure_time, arrival_time, duration, total_seats) VALUES
+('KPN Travels', 1, 2, 850.00, 'AC Sleeper', '22:30:00', '06:30:00', '8h', 40),
+('SRS Travels', 1, 2, 750.00, 'Non-AC Seater', '21:00:00', '05:00:00', '8h', 45),
+('VRL Logistics', 2, 1, 900.00, 'AC Sleeper', '23:00:00', '07:00:00', '8h', 40),
+('Orange Tours', 3, 4, 1200.00, 'AC Seater', '20:30:00', '07:30:00', '11h', 50),
+('Sharma Travels', 4, 3, 1150.00, 'AC Sleeper', '21:00:00', '06:00:00', '9h', 42),
+('National Travels', 1, 3, 1500.00, 'AC Sleeper', '19:00:00', '07:00:00', '12h', 45),
+('Southern Railway', 1, 7, 650.00, 'Non-AC Seater', '23:30:00', '05:30:00', '6h', 50),
+('Parveen Travels', 2, 5, 950.00, 'AC Seater', '22:00:00', '06:00:00', '8h', 48);
 
-CREATE TABLE seats (
+-- Seats table
+CREATE TABLE IF NOT EXISTS seats (
     id INT AUTO_INCREMENT PRIMARY KEY,
     bus_id INT,
-    seat_number VARCHAR(10),
-    is_booked BOOLEAN DEFAULT FALSE
+    seat_number VARCHAR(5),
+    is_booked BOOLEAN DEFAULT FALSE,
+    booked_by INT,
+    booking_id INT,
+    FOREIGN KEY (bus_id) REFERENCES buses(id),
+    FOREIGN KEY (booked_by) REFERENCES users(id)
 );
 
--- Add 20 seats for each bus
-INSERT INTO seats (bus_id, seat_number)
-SELECT 1, CONCAT('S', n) FROM (
-  SELECT 1 n UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5
-  UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9 UNION SELECT 10
-  UNION SELECT 11 UNION SELECT 12 UNION SELECT 13 UNION SELECT 14 UNION SELECT 15
-  UNION SELECT 16 UNION SELECT 17 UNION SELECT 18 UNION SELECT 19 UNION SELECT 2  0
-) numbers;
+-- Procedure to generate seats
+DELIMITER //
+CREATE PROCEDURE generate_seats(IN bus_id_param INT, IN total_seats_param INT)
+BEGIN
+    DECLARE i INT DEFAULT 1;
+    WHILE i <= total_seats_param DO
+        INSERT INTO seats (bus_id, seat_number, is_booked) 
+        VALUES (bus_id_param, CAST(i AS CHAR), FALSE);
+        SET i = i + 1;
+    END WHILE;
+END//
+DELIMITER ;
 
-INSERT INTO seats (bus_id, seat_number)
-SELECT 2, CONCAT('S', n) FROM (
-  SELECT 1 n UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5
-  UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9 UNION SELECT 10
-  UNION SELECT 11 UNION SELECT 12 UNION SELECT 13 UNION SELECT 14 UNION SELECT 15
-  UNION SELECT 16 UNION SELECT 17 UNION SELECT 18 UNION SELECT 19 UNION SELECT 20
-) numbers;
+-- Generate seats for all buses
+CALL generate_seats(1, 40);
+CALL generate_seats(2, 45);
+CALL generate_seats(3, 40);
+CALL generate_seats(4, 50);
+CALL generate_seats(5, 42);
+CALL generate_seats(6, 45);
+CALL generate_seats(7, 50);
+CALL generate_seats(8, 48);
 
-
-CREATE DATABASE bus_booking;
-USE bus_booking;
-CREATE TABLE users (
+-- Bookings table
+CREATE TABLE IF NOT EXISTS bookings (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    username VARCHAR(100),
-    password VARCHAR(100)
+    booking_number VARCHAR(50) UNIQUE,
+    user_id INT,
+    bus_id INT,
+    total_amount DECIMAL(10,2),
+    passenger_count INT,
+    booking_date DATETIME,
+    travel_date DATE,
+    status VARCHAR(20) DEFAULT 'confirmed',
+    payment_status VARCHAR(20) DEFAULT 'pending',
+    FOREIGN KEY (user_id) REFERENCES users(id),
+    FOREIGN KEY (bus_id) REFERENCES buses(id)
 );
-INSERT INTO users (username, password) VALUES ('admin', '1234');
-CREATE TABLE locations (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    name VARCHAR(100)
-);
-INSERT INTO locations (name) VALUES
-('Madurai'),
-('Chennai'),
-('Coimbatore'),
-('Trichy');
 
-CREATE TABLE buses (
+-- Passengers table
+CREATE TABLE IF NOT EXISTS passengers (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    booking_id INT,
+    seat_number VARCHAR(5),
+    passenger_name VARCHAR(100),
+    passenger_age INT,
+    passenger_gender VARCHAR(10),
+    FOREIGN KEY (booking_id) REFERENCES bookings(id)
+);
+
+-- Messages table
+CREATE TABLE IF NOT EXISTS messages (
     id INT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(100),
-    source_id INT,
-    destination_id INT,
-    price INT
+    email VARCHAR(100),
+    message TEXT,
+    created_at DATETIME,
+    is_read BOOLEAN DEFAULT FALSE
 );
-INSERT INTO buses (name, source_id, destination_id, price) VALUES
-('Red Bus', 1, 2, 500),
-('Green Bus', 1, 2, 450),
-('Blue Bus', 2, 1, 550);
-CREATE TABLE seats (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    bus_id INT,
-    seat_number VARCHAR(10),
-    is_booked BOOLEAN DEFAULT FALSE
-);
-INSERT INTO seats (bus_id, seat_number)
-SELECT 1, CONCAT('S', n) FROM (
-  SELECT 1 n UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5
-  UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9 UNION SELECT 10
-  UNION SELECT 11 UNION SELECT 12 UNION SELECT 13 UNION SELECT 14 UNION SELECT 15
-  UNION SELECT 16 UNION SELECT 17 UNION SELECT 18 UNION SELECT 19 UNION SELECT 20
-) numbers;
-INSERT INTO seats (bus_id, seat_number)
-SELECT 2, CONCAT('S', n) FROM (
-  SELECT 1 n UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5
-  UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9 UNION SELECT 10
-  UNION SELECT 11 UNION SELECT 12 UNION SELECT 13 UNION SELECT 14 UNION SELECT 15
-  UNION SELECT 16 UNION SELECT 17 UNION SELECT 18 UNION SELECT 19 UNION SELECT 20
-) numbers;
-SHOW DATABASES;
-USE bus_booking;
-SHOW TABLES;
-USE bus_booking;
-
-INSERT INTO locations (name) VALUES
-('Salem'),
-('Erode'),
-('Tirunelveli'),
-('Vellore'),
-('Thanjavur');
-
-
-INSERT INTO buses (name, source_id, destination_id, price)
-SELECT 
-    CONCAT('Express Bus ', l1.name, ' to ', l2.name),
-    l1.id,
-    l2.id,
-    FLOOR(400 + RAND()*300)
-FROM locations l1
-JOIN locations l2
-ON l1.id != l2.id;
-INSERT INTO seats (bus_id, seat_number)
-SELECT b.id, CONCAT('S', n)
-FROM buses b,
-(
-  SELECT 1 n UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5
-  UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9 UNION SELECT 10
-  UNION SELECT 11 UNION SELECT 12 UNION SELECT 13 UNION SELECT 14 UNION SELECT 15
-  UNION SELECT 16 UNION SELECT 17 UNION SELECT 18 UNION SELECT 19 UNION SELECT 20
-) numbers;
-
-USE bus_booking;
-DELETE FROM locations;
-DELETE FROM locations;
-SET SQL_SAFE_UPDATES = 0;
-DELETE FROM seats;
-DELETE FROM buses;
-DELETE FROM locations;
-
-SET SQL_SAFE_UPDATES = 1;
-
-SET SQL_SAFE_UPDATES = 0;
-
-USE bus_booking;
-
-INSERT INTO locations (name) VALUES
-('Ariyalur'),
-('Chengalpattu'),
-('Chennai'),
-('Coimbatore'),
-('Cuddalore'),
-('Dharmapuri'),
-('Dindigul'),
-('Erode'),
-('Kallakurichi'),
-('Kancheepuram'),
-('Karur'),
-('Krishnagiri'),
-('Madurai'),
-('Mayiladuthurai'),
-('Nagapattinam'),
-('Namakkal'),
-('Nilgiris'),
-('Perambalur'),
-('Pudukkottai'),
-('Ramanathapuram'),
-('Ranipet'),
-('Salem'),
-('Sivaganga'),
-('Tenkasi'),
-('Thanjavur'),
-('Theni'),
-('Thoothukudi'),
-('Tiruchirappalli'),
-('Tirunelveli'),
-('Tirupathur'),
-('Tiruppur'),
-('Tiruvallur'),
-('Tiruvannamalai'),
-('Tiruvarur'),
-('Vellore'),
-('Viluppuram'),
-('Virudhunagar');
-
-INSERT INTO buses (name, source_id, destination_id, price)
-SELECT 
-    CONCAT('TN Express ', l1.name, ' to ', l2.name),
-    l1.id,
-    l2.id,
-    FLOOR(400 + RAND()*400)
-FROM locations l1
-JOIN locations l2
-ON l1.id != l2.id;
-
-INSERT INTO seats (bus_id, seat_number)
-SELECT b.id, CONCAT('S', n)
-FROM buses b,
-(
-  SELECT 1 n UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5
-  UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9 UNION SELECT 10
-  UNION SELECT 11 UNION SELECT 12 UNION SELECT 13 UNION SELECT 14 UNION SELECT 15
-  UNION SELECT 16 UNION SELECT 17 UNION SELECT 18 UNION SELECT 19 UNION SELECT 20
-) numbers;
-INSERT INTO buses (name, source_id, destination_id, price)
-SELECT 
-    CONCAT('Super Deluxe ', l1.name, ' to ', l2.name),
-    l1.id,
-    l2.id,
-    FLOOR(400 + RAND()*400)
-FROM locations l1
-JOIN locations l2
-ON l1.id != l2.id;
-INSERT INTO buses (name, source_id, destination_id, price)
-SELECT 
-    CONCAT('Ultra AC ', l1.name, ' to ', l2.name),
-    l1.id,
-    l2.id,
-    FLOOR(500 + RAND()*500)
-FROM locations l1
-JOIN locations l2
-ON l1.id != l2.id;
-INSERT INTO buses (name, source_id, destination_id, price)
-SELECT 
-    CONCAT('Sleeper ', l1.name, ' to ', l2.name),
-    l1.id,
-    l2.id,
-    FLOOR(600 + RAND()*600)
-FROM locations l1
-JOIN locations l2
-ON l1.id != l2.id;
-INSERT INTO buses (name, source_id, destination_id, price)
-SELECT 
-    CONCAT('Semi Sleeper ', l1.name, ' to ', l2.name),
-    l1.id,
-    l2.id,
-    FLOOR(450 + RAND()*450)
-FROM locations l1
-JOIN locations l2
-ON l1.id != l2.id;
-INSERT INTO seats (bus_id, seat_number)
-SELECT b.id, CONCAT('S', n)
-FROM buses b
-LEFT JOIN seats s ON b.id = s.bus_id
-JOIN (
-  SELECT 1 n UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5
-  UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9 UNION SELECT 10
-  UNION SELECT 11 UNION SELECT 12 UNION SELECT 13 UNION SELECT 14 UNION SELECT 15
-  UNION SELECT 16 UNION SELECT 17 UNION SELECT 18 UNION SELECT 19 UNION SELECT 20
-) numbers
-WHERE s.id IS NULL;
-
